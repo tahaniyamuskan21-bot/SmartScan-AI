@@ -1,5 +1,4 @@
-
-const CACHE_NAME = "smartscan-ai-v3";
+const CACHE_NAME = "smartscan-ai-v4";
 
 const FILES_TO_CACHE = [
     "./",

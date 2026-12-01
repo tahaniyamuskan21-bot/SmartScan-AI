@@ -1,4 +1,61 @@
+// =====================================
+// SMARTSCAN-AI BROWSER AI
+// =====================================
+let aiModel = null;
 
+function loadScript(src) {
+    return new Promise((resolve, reject) => {
+
+        const script = document.createElement("script");
+        script.src = src;
+        script.onload = resolve;
+        script.onerror = () => reject(
+            new Error("Failed to load library: " + src)
+        );
+
+        document.head.appendChild(script);
+
+    });
+}
+
+async function loadAIModel() {
+
+    try {
+
+        statusText.textContent = "Loading TensorFlow...";
+
+        if (typeof tf === "undefined") {
+            await loadScript(
+                "https://cdn.jsdelivr.net/npm/@tensorflow/tfjs"
+            );
+        }
+
+        statusText.textContent = "Loading object recognition library...";
+
+        if (typeof cocoSsd === "undefined") {
+            await loadScript(
+                "https://cdn.jsdelivr.net/npm/@tensorflow-models/coco-ssd"
+            );
+        }
+
+        statusText.textContent = "Loading AI model...";
+
+        aiModel = await cocoSsd.load();
+
+        statusText.textContent = "AI model loaded successfully!";
+
+        console.log("SmartScan-AI model loaded!");
+
+    } catch (error) {
+
+        console.error("AI model loading error:", error);
+
+        statusText.textContent =
+            "AI model could not load. Please check your internet connection and refresh.";
+
+    }
+
+}
 // =====================================
 // SMARTSCAN-AI
 // Camera Object Scanner
@@ -631,27 +688,37 @@ async function startCamera() {
         statusText.textContent = "Opening camera...";
 
         stream = await navigator.mediaDevices.getUserMedia({
-
-            video: {
-                facingMode: "environment"
-            },
-
+            video: true,
             audio: false
-
         });
 
+        // Prepare the video element
+        camera.pause();
+        camera.srcObject = null;
+
+        camera.muted = true;
+        camera.autoplay = true;
+        camera.playsInline = true;
+
+        camera.setAttribute("autoplay", "");
+        camera.setAttribute("muted", "");
+        camera.setAttribute("playsinline", "");
+
         camera.srcObject = stream;
+
+        // Wait for camera video to initialize
+        await new Promise((resolve) => {
+            camera.onloadedmetadata = resolve;
+        });
 
         await camera.play();
 
         camera.style.display = "block";
 
         capturedImage.style.display = "none";
-
         placeholder.style.display = "none";
 
         captureButton.disabled = false;
-
         scanButton.disabled = true;
 
         imageData = null;
@@ -660,12 +727,14 @@ async function startCamera() {
 
         statusText.textContent = "Camera activated successfully.";
 
+        console.log("Camera stream:", stream);
+        console.log("Video dimensions:", camera.videoWidth, camera.videoHeight);
+
     }
 
     catch (error) {
 
-        statusText.textContent =
-            "Camera unavailable. Please allow camera permission.";
+        statusText.textContent = "Unable to start camera.";
 
         console.error("Camera error:", error);
 
@@ -819,12 +888,17 @@ fileInput.addEventListener("change", function(event) {
 // SMARTSCAN-AI - OBJECT SCANNING
 // =====================================
 
-
 async function scanObject() {
 
     if (!imageData) {
         statusText.textContent =
             "Please capture or upload an image first.";
+        return;
+    }
+
+    if (!aiModel) {
+        statusText.textContent =
+            "AI model is still loading. Please wait.";
         return;
     }
 
@@ -838,202 +912,160 @@ async function scanObject() {
 
         scanButton.disabled = true;
 
-        // Convert captured image into a file
-        const imageBlob = await fetch(imageData)
-            .then(response => response.blob());
+        // Create an image for browser AI
+        const image = new Image();
 
-        const formData = new FormData();
+        image.src = imageData;
 
-        formData.append(
-            "image",
-            imageBlob,
-            "smartscan-image.jpg"
-        );
+        await new Promise((resolve, reject) => {
 
-        // Send image to Flask AI backend
-        const response = await fetch(
-            "http://127.0.0.1:5000/predict",
-            {
-                method: "POST",
-                body: formData
-            }
-        );
+            image.onload = resolve;
+            image.onerror = reject;
 
-        const data = await response.json();
+        });
 
-        if (!response.ok) {
-            throw new Error(
-                data.error || "Image processing failed."
-            );
-        }
+        // =====================================
+        // BROWSER AI OBJECT DETECTION
+        // =====================================
 
-        // Check AI detection
-        if (data.detections && data.detections.length > 0) {
+        const predictions =
+            await aiModel.detect(image);
 
-            const item = data.detections[0];
-
-            const name = item.name.toLowerCase().trim();
-
-            const information = objectInformation[name];
-
-            const confidence = Number(item.confidence);
-
-            const isSoil =
-                information &&
-                information.category === "Soil";
-
-            let result = "";
-
-            // Object name
-            result += `Detected Object: ${item.name}\n`;
-
-            // Confidence
-            result += `Confidence: ${item.confidence}%\n\n`;
-
-            // =====================================
-            // SOIL-SPECIFIC CONFIDENCE HANDLING
-            // =====================================
-
-            if (isSoil) {
-
-                result +=
-                    "🌱 SOIL IDENTIFICATION NOTICE\n\n";
-
-                result +=
-                    "Soil identification is based on visual appearance and may not be accurate. Different soil types can look similar.\n\n";
-
-                // Soil confidence levels
-                if (confidence < 50) {
-
-                    result +=
-                        "⚠️ Low confidence: The soil prediction is uncertain. Please verify the soil type before using the recommendations.\n\n";
-
-                } else if (confidence < 80) {
-
-                    result +=
-                        "⚠️ Moderate confidence: This is a visual match, not a confirmed soil identification. Please verify the result.\n\n";
-
-                } else {
-
-                    result +=
-                        "ℹ️ Strong visual match: The model matched this image with a soil category, but this does not confirm the actual soil type. Please verify before relying on the recommendations.\n\n";
-
-                }
-
-            } else {
-
-                // Existing confidence warning for other objects
-                if (confidence < 70) {
-
-                    result +=
-                        "⚠️ Warning: Identification may be incorrect.\n\n";
-
-                }
-
-            }
-
-            // =====================================
-            // DISPLAY OBJECT INFORMATION
-            // =====================================
-
-            if (information) {
-
-                // Category
-                result +=
-                    `Category: ${information.category || "General"}\n\n`;
-
-                // Description
-                result +=
-                    `Description: ${information.description || "Information unavailable."}\n\n`;
-
-                // Advantages
-                result +=
-                    `Advantages: ${information.advantages || "Information unavailable."}\n\n`;
-
-                // Disadvantages
-                result +=
-                    `Disadvantages: ${information.disadvantages || "Information unavailable."}\n\n`;
-
-                // Uses
-                result += "Uses:\n";
-
-                if (information.uses) {
-
-                    if (Array.isArray(information.uses)) {
-
-                        information.uses.forEach((use, index) => {
-
-                            result += `${index + 1}. ${use}\n`;
-
-                        });
-
-                    } else {
-
-                        result += `${information.uses}\n`;
-
-                    }
-
-                } else {
-
-                    result += "Information unavailable.\n";
-
-                }
-
-                // =====================================
-                // SOIL RECOMMENDATIONS
-                // =====================================
-
-                if (isSoil) {
-
-                    result += "\n🌱 SOIL RECOMMENDATIONS\n\n";
-
-                    result +=
-                        `Suitable Crops: ${information.suitableCrops || "Information unavailable."}\n\n`;
-
-                    result +=
-                        `Suitable Fruits & Vegetables: ${information.suitableFruitsVegetables || "Information unavailable."}\n\n`;
-
-                    result +=
-                        "Note: These are general suggestions. Actual crop suitability depends on soil testing, climate, irrigation, nutrients and local conditions.";
-
-                }
-
-            } else {
-
-                result +=
-                    "Additional information is not available for this object yet.";
-
-            }
-
-            // Show final result
-            objectName.textContent = result;
-
-            statusText.textContent =
-                "Object scanning completed.";
-
-        } else {
+        if (!predictions || predictions.length === 0) {
 
             objectName.textContent =
-                "No supported objects detected. Try another image.";
+                "No supported object detected. Try another image.";
 
             statusText.textContent =
                 "Scanning completed.";
 
+            return;
+
         }
+
+        // Get highest-confidence prediction
+        const item = predictions.reduce((best, current) =>
+            current.score > best.score ? current : best
+        );
+
+        const detectedName = item.class.toLowerCase().trim();
+
+        const aliases = {
+            "remote": "remote control",
+            "dining table": "table"
+        };
+
+        const name = aliases[detectedName] || detectedName;
+
+        const confidence = Math.round(item.score * 10000) / 100;
+
+        const information = objectInformation[name];
+
+        const isSoil =
+            information &&
+            information.category === "Soil";
+
+        let result = "";
+
+        // Object name
+        result +=
+            `Detected Object: ${item.class}\n`;
+
+        // Confidence
+        result +=
+            `Confidence: ${confidence}%\n\n`;
+
+        // =====================================
+        // CONFIDENCE WARNINGS
+        // =====================================
+
+        if (confidence < 50) {
+
+            result +=
+                "⚠️ Low confidence: The identification may be incorrect.\n\n";
+
+        } else if (confidence < 70) {
+
+            result +=
+                "⚠️ Moderate confidence: Please verify the identified object.\n\n";
+
+        } else {
+
+            result +=
+                "✓ Strong visual match. Recognition may still be incorrect.\n\n";
+
+        }
+
+        // =====================================
+        // OBJECT INFORMATION
+        // =====================================
+
+        if (information) {
+
+            result +=
+                `Category: ${information.category || "General"}\n\n`;
+
+            result +=
+                `Description: ${information.description || "Information unavailable."}\n\n`;
+
+            result +=
+                `Advantages: ${information.advantages || "Information unavailable."}\n\n`;
+
+            result +=
+                `Disadvantages: ${information.disadvantages || "Information unavailable."}\n\n`;
+
+            result += "Uses:\n";
+
+            if (Array.isArray(information.uses)) {
+
+                information.uses.forEach((use, index) => {
+
+                    result += `${index + 1}. ${use}\n`;
+
+                });
+
+            } else if (information.uses) {
+
+                result += `${information.uses}\n`;
+
+            } else {
+
+                result += "Information unavailable.\n";
+
+            }
+
+        } else {
+
+            result +=
+                "This object was detected, but it is not included in the information database.\n";
+
+        }
+
+        if (isSoil) {
+
+            result +=
+                "\nSafety note: Wash hands after handling soil and avoid inhaling dust.\n";
+
+        }
+
+        objectName.textContent = result;
+
+        statusText.textContent =
+            "Scanning completed successfully.";
 
     } catch (error) {
 
-        console.error("Scanning error:", error);
-
-        statusText.textContent =
-            "Unable to connect to the AI backend.";
+        console.error("Object scanning error:", error);
 
         objectName.textContent =
-            error.message;
+            "Unable to analyse the image. Please try another image.";
+
+        statusText.textContent =
+            "Scanning failed.";
 
     } finally {
 
-        scanButton.disabled = false;
+        scanButton.disabled = !imageData;
 
     }
 
@@ -1141,3 +1173,12 @@ if ("serviceWorker" in navigator) {
     });
 
 }
+// =====================================
+// LOAD SMARTSCAN-AI MODEL
+// =====================================
+window.loadAIModel = loadAIModel;
+
+window.addEventListener("load", async () => {
+    console.log("SmartScan-AI startup detected!");
+    await loadAIModel();
+});
