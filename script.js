@@ -85,13 +85,12 @@ const scanButton = document.getElementById("scanButton");
 const resetButton = document.getElementById("resetButton");
 
 const fileInput = document.getElementById("fileInput");
-
-
+const switchCameraButton = document.getElementById("switchCameraButton");
 // Store camera stream and image data
 
 let stream = null;
-
 let imageData = null;
+let currentCamera = "environment";
 
 // =====================================
 // OBJECT INFORMATION DATABASE
@@ -688,11 +687,12 @@ async function startCamera() {
         statusText.textContent = "Opening camera...";
 
         stream = await navigator.mediaDevices.getUserMedia({
-            video: true,
+            video: {
+                facingMode: { ideal: currentCamera }
+            },
             audio: false
         });
 
-        // Prepare the video element
         camera.pause();
         camera.srcObject = null;
 
@@ -706,7 +706,6 @@ async function startCamera() {
 
         camera.srcObject = stream;
 
-        // Wait for camera video to initialize
         await new Promise((resolve) => {
             camera.onloadedmetadata = resolve;
         });
@@ -720,6 +719,7 @@ async function startCamera() {
 
         captureButton.disabled = false;
         scanButton.disabled = true;
+        switchCameraButton.disabled = false;
 
         imageData = null;
 
@@ -736,11 +736,28 @@ async function startCamera() {
 
         statusText.textContent = "Unable to start camera.";
 
+        switchCameraButton.disabled = true;
+
         console.error("Camera error:", error);
 
     }
 
 }
+
+async function switchCamera() {
+
+    currentCamera =
+        currentCamera === "environment" ? "user" : "environment";
+
+    statusText.textContent =
+        currentCamera === "user"
+        ? "Switching to front camera..."
+        : "Switching to back camera...";
+
+    await startCamera();
+
+}
+
 // =====================================
 // 2. CAPTURE OBJECT
 // =====================================
@@ -1090,7 +1107,9 @@ function stopCamera() {
     }
 
     camera.srcObject = null;
-
+    if (switchCameraButton) {
+    switchCameraButton.disabled = true;
+}
 }
 
 
@@ -1154,6 +1173,8 @@ captureButton.addEventListener("click", captureObject);
 scanButton.addEventListener("click", scanObject);
 
 resetButton.addEventListener("click", resetScanner);
+
+switchCameraButton.addEventListener("click", switchCamera);
 // =====================================
 // SMARTSCAN-AI PWA SERVICE WORKER
 // =====================================
