@@ -734,14 +734,14 @@ async function startCamera() {
 
     catch (error) {
 
-        statusText.textContent = "Unable to start camera.";
+    statusText.textContent =
+        "Camera error: " + error.name + " - " + error.message;
 
-        switchCameraButton.disabled = true;
+    switchCameraButton.disabled = true;
 
-        console.error("Camera error:", error);
+    console.error("Camera error:", error);
 
     }
-
 }
 
 async function switchCamera() {

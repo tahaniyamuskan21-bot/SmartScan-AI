@@ -1,11 +1,13 @@
-const CACHE_NAME = "smartscan-ai-v4";
+const CACHE_NAME = "smartscan-ai-v5";
 
 const FILES_TO_CACHE = [
     "./",
     "./index.html",
     "./style.css",
     "./script.js",
-    "./manifest.json"
+    "./manifest.json",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png"
 ];
 
 // Install service worker

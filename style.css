@@ -529,10 +529,26 @@ footer span {
         height: 280px;
     }
 
-    .scanner-controls .btn {
-        flex: 1 1 40%;
-    }
+    .scanner-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 22px;
+}
 
+.scanner-controls .btn {
+    width: 100%;
+    min-height: 48px;
+    padding: 12px 8px;
+    font-size: 12px;
+    box-sizing: border-box;
+}
+
+.scanner-controls .btn:last-child {
+    grid-column: 1 / -1;
+    justify-self: center;
+    width: 50%;
+}
     .scanner-heading h2 {
         font-size: 17px;
     }
