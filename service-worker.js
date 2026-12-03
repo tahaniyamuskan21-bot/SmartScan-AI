@@ -1,4 +1,4 @@
-const CACHE_NAME = "smartscan-ai-v5";
+const CACHE_NAME = "smartscan-ai-v6";
 
 const FILES_TO_CACHE = [
     "./",
@@ -51,32 +51,45 @@ self.addEventListener("activate", (event) => {
 });
 
 // Handle requests
+// Handle requests
 self.addEventListener("fetch", (event) => {
 
     if (event.request.method !== "GET") return;
 
     const url = new URL(event.request.url);
 
-    if (url.origin !== self.location.origin) return;
+    const allowedOrigins = [
+        self.location.origin,
+        "https://cdn.jsdelivr.net",
+        "https://storage.googleapis.com"
+    ];
+
+    if (!allowedOrigins.includes(url.origin)) return;
 
     event.respondWith(
-        fetch(event.request)
-            .then((response) => {
+        (async () => {
 
-                if (response.ok) {
-                    const responseClone = response.clone();
+            try {
 
-                    caches.open(CACHE_NAME).then((cache) => {
-                        cache.put(event.request, responseClone);
-                    });
+                const response = await fetch(event.request);
+
+                if (response.ok || response.type === "opaque") {
+
+                    const cache = await caches.open(CACHE_NAME);
+
+                    await cache.put(
+                        event.request,
+                        response.clone()
+                    );
+
                 }
 
                 return response;
 
-            })
-            .catch(async () => {
+            } catch (error) {
 
-                const cachedResponse = await caches.match(event.request);
+                const cachedResponse =
+                    await caches.match(event.request);
 
                 if (cachedResponse) {
                     return cachedResponse;
@@ -92,7 +105,9 @@ self.addEventListener("fetch", (event) => {
                     }
                 );
 
-            })
-    );
-});
+            }
 
+        })()
+    );
+
+});
