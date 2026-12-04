@@ -947,9 +947,7 @@ async function scanObject() {
 
         const predictions =
             await aiModel.detect(image, 20, 0.1);
-        console.log("All AI predictions:", predictions);
-        console.log("Detected class:", predictions[0].class);
-        console.log("Confidence:", predictions[0].score);
+        
         if (!predictions || predictions.length === 0) {
 
             objectName.textContent =
