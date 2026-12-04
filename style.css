@@ -1218,3 +1218,33 @@ img, video, canvas {
         overflow-wrap: break-word;
     }
 }
+/* SCAN MODE SELECTOR */
+
+.scan-mode {
+    margin: 20px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+}
+
+.scan-mode label {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--text);
+}
+
+.scan-mode select {
+    width: 100%;
+    padding: 13px 15px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #F5F0F8;
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    font-size: 14px;
+    outline: none;
+}
+
+.scan-mode select:focus {
+    border-color: var(--lavender-dark);
+}

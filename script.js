@@ -2,7 +2,7 @@
 // SMARTSCAN-AI BROWSER AI
 // =====================================
 let aiModel = null;
-
+let soilModel = null;
 function loadScript(src) {
     return new Promise((resolve, reject) => {
 
@@ -57,6 +57,34 @@ async function loadAIModel() {
 
 }
 // =====================================
+// LOAD TEACHABLE MACHINE SOIL MODEL
+// =====================================
+
+async function loadSoilModel() {
+
+    if (soilModel) {
+        return soilModel;
+    }
+
+    if (typeof tmImage === "undefined") {
+        await loadScript(
+            "https://cdn.jsdelivr.net/npm/@teachablemachine/image@0.8.3/dist/teachablemachine-image.min.js"
+        );
+    }
+
+    const modelURL =
+        "https://teachablemachine.withgoogle.com/models/FIQ8NJmk0/model.json";
+
+    const metadataURL =
+        "https://teachablemachine.withgoogle.com/models/FIQ8NJmk0/metadata.json";
+
+    soilModel = await tmImage.load(modelURL, metadataURL);
+
+    console.log("Soil classification model loaded!");
+
+    return soilModel;
+}
+// =====================================
 // SMARTSCAN-AI
 // Camera Object Scanner
 // =====================================
@@ -81,6 +109,8 @@ const startButton = document.getElementById("startButton");
 const captureButton = document.getElementById("captureButton");
 
 const scanButton = document.getElementById("scanButton");
+
+const scanMode = document.getElementById("scanMode");
 
 const resetButton = document.getElementById("resetButton");
 
@@ -900,7 +930,103 @@ fileInput.addEventListener("change", function(event) {
     reader.readAsDataURL(file);
 
 });
+// =====================================
+// SOIL IMAGE CLASSIFICATION
+// =====================================
 
+async function scanSoilImage() {
+
+    if (!imageData) {
+        statusText.textContent =
+            "Please capture or upload an image first.";
+        return;
+    }
+
+    try {
+
+        scanButton.disabled = true;
+
+        statusText.textContent =
+            "Loading soil classification model...";
+
+        objectName.textContent =
+            "Please wait while SmartScan-AI analyses the soil.";
+
+        await loadSoilModel();
+
+        const image = new Image();
+        image.src = imageData;
+
+        await new Promise((resolve, reject) => {
+            image.onload = resolve;
+            image.onerror = reject;
+        });
+
+        statusText.textContent =
+            "Classifying soil type...";
+
+        const predictions =
+            await soilModel.predict(image);
+
+        const bestPrediction = predictions.reduce(
+            (best, current) =>
+                current.probability > best.probability
+                    ? current
+                    : best
+        );
+
+        const name =
+            bestPrediction.className.toLowerCase().trim();
+
+        const confidence =
+            Math.round(bestPrediction.probability * 10000) / 100;
+
+        const information = objectInformation[name];
+
+        if (!information) {
+            throw new Error("Soil class not found: " + name);
+        }
+
+        let result = "";
+
+        result += `Detected Soil: ${bestPrediction.className}\n`;
+        result += `Confidence: ${confidence}%\n\n`;
+
+        result += `Category: ${information.category}\n\n`;
+        result += `Description: ${information.description}\n\n`;
+        result += `Advantages: ${information.advantages}\n\n`;
+        result += `Disadvantages: ${information.disadvantages}\n\n`;
+        result += `Uses: ${information.uses}\n\n`;
+
+        result += `Suitable Crops: ${information.suitableCrops}\n\n`;
+
+        result +=
+            `Suitable Fruits and Vegetables: ${information.suitableFruitsVegetables}\n\n`;
+
+        result +=
+            "Note: This is an AI-based visual prediction. Verify soil properties with proper testing.";
+
+        objectName.textContent = result;
+
+        statusText.textContent =
+            "Soil classification completed!";
+
+    } catch (error) {
+
+        console.error("Soil classification error:", error);
+
+        objectName.textContent =
+            "Unable to classify the soil. Please try another image.";
+
+        statusText.textContent =
+            "Soil classification failed.";
+
+    } finally {
+
+        scanButton.disabled = !imageData;
+
+    }
+}
 // =====================================
 // SMARTSCAN-AI - OBJECT SCANNING
 // =====================================
@@ -1170,7 +1296,15 @@ startButton.addEventListener("click", startCamera);
 
 captureButton.addEventListener("click", captureObject);
 
-scanButton.addEventListener("click", scanObject);
+scanButton.addEventListener("click", () => {
+
+    if (scanMode.value === "soil") {
+        scanSoilImage();
+    } else {
+        scanObject();
+    }
+
+});
 
 resetButton.addEventListener("click", resetScanner);
 
