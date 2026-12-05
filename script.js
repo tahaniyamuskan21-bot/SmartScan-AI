@@ -966,7 +966,7 @@ async function scanSoilImage() {
             "Classifying soil type...";
 
         const predictions =
-            await soilModel.predict(image);
+            await soilModel.predict(image, 20, 0.1);
 
         const bestPrediction = predictions.reduce(
             (best, current) =>
@@ -1073,7 +1073,7 @@ async function scanObject() {
 
         const predictions =
             await aiModel.detect(image, 20, 0.1);
-        
+        console.log("All AI predictions:", predictions);
         if (!predictions || predictions.length === 0) {
 
             objectName.textContent =
