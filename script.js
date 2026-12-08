@@ -115,6 +115,12 @@ const scanMode = document.getElementById("scanMode");
 const resetButton = document.getElementById("resetButton");
 
 const fileInput = document.getElementById("fileInput");
+
+const uploadButton = document.getElementById("uploadButton");
+
+uploadButton.addEventListener("click", function () {
+    fileInput.click();
+});
 const switchCameraButton = document.getElementById("switchCameraButton");
 // Store camera stream and image data
 
